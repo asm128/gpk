@@ -280,8 +280,6 @@ sttc ::gpk::err_t	closeBrokerJob			(::gpk::SProcessBrokerJob & job) {
 	if(0 > ::closeDescriptor(job.IOHandles.ChildStd_ERR_Read	)) result = -1;
 	if(0 > ::closeDescriptor(job.IOHandles.ChildStd_ERR_Write	)) result = -1;
 #endif
-	if(0 > ::gpk::closeProcessIO(job.Process))
-		result									= -1;
 	if(0 > ::gpk::closeProcess(job.Process))
 		result									= -1;
 	return result;
