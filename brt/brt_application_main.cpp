@@ -4,13 +4,14 @@
 #include "gpk_process.h"
 
 #include "gpk_parse.h"
+#include "gpk_string_compose.h"
 
 //#define GPK_AVOID_LOCAL_APPLICATION_MODULE_MODEL_EXECUTABLE_RUNTIME
 #include "gpk_app_impl.h"
 
 GPK_DEFINE_APPLICATION_ENTRY_POINT(::brt::SApplication, "Module Explorer");
 
-::gpk::error_t	cleanup	(::brt::SApplication & app)	{
+::gpk::err_t	cleanup	(::brt::SApplication & app)	{
 	::gpk::serverStop(app.Server);
 	::gpk::mainWindowDestroy(app.Framework.RootWindow);
 	::gpk::tcpipShutdown();
@@ -18,11 +19,11 @@ GPK_DEFINE_APPLICATION_ENTRY_POINT(::brt::SApplication, "Module Explorer");
 	return 0;
 }
 
-::gpk::error_t			setup	(::brt::SApplication & app)	{
+::gpk::err_t			setup	(::brt::SApplication & app)	{
 	::gpk::SFramework			& framework					= app.Framework;
 	::gpk::SWindow				& mainWindow				= framework.RootWindow;
 	mainWindow.Size			= {320, 200};
-	gerror_if(errored(::gpk::mainWindowCreate(mainWindow, framework.RuntimeValues.PlatformDetail, mainWindow.Input)), "Failed to create main window why?!");
+	if_fail_fe(::gpk::mainWindowCreate(mainWindow, framework.RuntimeValues.PlatformDetail, mainWindow.Input));
 	::gpk::SGUI					& gui						= *framework.GUI;
 	app.IdExit				= ::gpk::controlCreate(gui);
 	::gpk::SControlPlacement	& controlExit				= gui.Controls.Placement[app.IdExit];
@@ -41,29 +42,29 @@ GPK_DEFINE_APPLICATION_ENTRY_POINT(::brt::SApplication, "Module Explorer");
 	uint64_t					port						= 9998;
 	uint64_t					adapter						= 0;
 	{ // load port from config file
-		::gpk::vcc					jsonPort					= {};
+		::gpk::vcst_t				jsonPort					= {};
 		const ::gpk::SJSONReader	& jsonReader				= framework.JSONConfig.Reader;
-		const int32_t				indexObjectApp				= ::gpk::jsonExpressionResolve(::gpk::vcs{"application.brt"}, jsonReader, 0, app.ProcessFileName);
-		gwarn_if(errored(indexObjectApp), "Failed to find application node (%s) in json configuration file: '%s'", "application.brt", framework.FileNameJSONConfig.begin())
+		const int32_t				indexObjectApp				= ::gpk::jsonExpressionResolve("application.brt", jsonReader, 0, app.ProcessFileName);
+		if_true_wf(::gpk::failed(indexObjectApp), "Failed to find application node (%s) in json configuration file: '%s'", "application.brt", framework.FileNameJSONConfig.begin())
 		else {
-			gwarn_if(errored(::gpk::jsonExpressionResolve(::gpk::vcs{"process.executable_path"		}, jsonReader, indexObjectApp, app.ProcessFileName	)), "Failed to load config from json! Last contents found: %s.", jsonPort.begin())
-			gwarn_if(errored(::gpk::jsonExpressionResolve(::gpk::vcs{"process.command_line_app_name"}, jsonReader, indexObjectApp, app.ProcessMockPath	)), "Failed to load config from json! Last contents found: %s.", jsonPort.begin())
-			gwarn_if(errored(::gpk::jsonExpressionResolve(::gpk::vcs{"process.command_line_params"	}, jsonReader, indexObjectApp, app.ProcessParams		)), "Failed to load config from json! Last contents found: %s.", jsonPort.begin())
-			gwarn_if(errored(::gpk::jsonExpressionResolve(::gpk::vcs{"listen_port"					}, jsonReader, indexObjectApp, jsonPort)), "Failed to load config from json! Last contents found: %s.", jsonPort.begin())
+			if_fail_wf(::gpk::jsonExpressionResolve("process.executable_path"		, jsonReader, indexObjectApp, app.ProcessFileName	), "Failed to load config from json! Last contents found: %.*s.", GPK_VIEW_ARGS(app.ProcessFileName	))
+			if_fail_wf(::gpk::jsonExpressionResolve("process.command_line_app_name", jsonReader, indexObjectApp, app.ProcessMockPath	), "Failed to load config from json! Last contents found: %.*s.", GPK_VIEW_ARGS(app.ProcessMockPath	))
+			if_fail_wf(::gpk::jsonExpressionResolve("process.command_line_params"	, jsonReader, indexObjectApp, app.ProcessParams		), "Failed to load config from json! Last contents found: %.*s.", GPK_VIEW_ARGS(app.ProcessParams		))
+			if_fail_wf(::gpk::jsonExpressionResolve("listen_port"					, jsonReader, indexObjectApp, jsonPort				), "Failed to load config from json! Last contents found: %.*s.", GPK_VIEW_ARGS(jsonPort))
 			else {
 				::gpk::parseIntegerDecimal(jsonPort, port);
 				info_printf("Port to listen on: %u.", (uint32_t)port);
 			}
 			jsonPort = "";
-			gwarn_if(errored(::gpk::jsonExpressionResolve(::gpk::vcs{"adapter"}, jsonReader, indexObjectApp, jsonPort)), "Failed to load config from json! Last contents found: %s.", jsonPort.begin())
+			if_fail_wf(::gpk::jsonExpressionResolve("adapter", jsonReader, indexObjectApp, jsonPort), "Failed to load config from json! Last contents found: %.*s.", GPK_VIEW_ARGS(jsonPort))
 			else {
 				::gpk::parseIntegerDecimal(jsonPort, adapter);
 				info_printf("Adapter: %u.", (uint32_t)adapter);
 			}
 		}
 	}
-	::gpk::apod<char>			& szCmdlineApp		= app.szCmdlineApp		= app.ProcessFileName;
-	::gpk::apod<char>			& szCmdlineFinal	= app.szCmdlineFinal	= app.ProcessMockPath;
+	::gpk::string			& szCmdlineApp		= app.szCmdlineApp		= app.ProcessFileName;
+	::gpk::string			& szCmdlineFinal	= app.szCmdlineFinal	= app.ProcessMockPath;
 	if(app.ProcessParams.size()) {
 		szCmdlineFinal.push_back(' ');
 		szCmdlineFinal.append(app.ProcessParams);
@@ -71,25 +72,25 @@ GPK_DEFINE_APPLICATION_ENTRY_POINT(::brt::SApplication, "Module Explorer");
 	szCmdlineFinal.push_back(0);
 	szCmdlineApp.push_back(0);
 
-	gpk_necall(::gpk::serverStart(app.Server, (uint16_t)port, (int16_t)adapter), "Failed to start server on port %u. Port busy?", (uint32_t)port);
+	if_fail_fef(::gpk::serverStart(app.Server, (uint16_t)port, (int16_t)adapter), "Failed to start server on port %u. Port busy?", (uint32_t)port);
 	return 0;
 }
 
-static	::gpk::error_t	createChildProcess
+static	::gpk::err_t	createChildProcess
 	(	::brt::SProcess					& process
-	,	::gpk::vu8						environmentBlock
-	,	::gpk::vcc						appPath
-	,	::gpk::vc						commandLine
+	,	::gpk::vu0_t					environmentBlock
+	,	::gpk::vcst_t					appPath
+	,	::gpk::vstr_t					commandLine
 	,	bool							debugMessageBox			= false
 	) {	// Create a child process that uses the previously created pipes for STDIN and STDOUT.
-	::gpk::vcc					szCmdlineApp			= appPath;
-	::gpk::vc					szCmdlineFinal			= commandLine;
+	::gpk::vcst_t					szCmdlineApp			= appPath;
+	::gpk::vstr_t					szCmdlineFinal			= commandLine;
 	bool						bSuccess				= false;
 	stacxpr	bool				isUnicodeEnv			= false;
 	stacxpr	uint32_t			creationFlags			= CREATE_SUSPENDED | (isUnicodeEnv ? CREATE_UNICODE_ENVIRONMENT : 0);
 
 	if(INVALID_HANDLE_VALUE != process.ProcessInfo.hProcess	){ CloseHandle(process.ProcessInfo.hProcess	); }
-	bSuccess				= CreateProcessA(szCmdlineApp.begin()	// Create the child process.
+	bSuccess				= CreateProcessA(szCmdlineApp	// Create the child process.
 		, szCmdlineFinal.begin()	// command line
 		, nullptr					// process security attributes
 		, nullptr					// primary thread security attributes
@@ -100,72 +101,69 @@ static	::gpk::error_t	createChildProcess
 		, &process.StartInfo		// STARTUPINFO pointer
 		, &process.ProcessInfo
 		) ? true : false;  // receives PROCESS_INFORMATION
-	ree_if(false == bSuccess, "Failed to create process, because... '%s'.", "???");
+	if_true_vef(-1, false == bSuccess, "Failed to create process, because... '%s'.", "???");
 	if(debugMessageBox) {
-		::gpk::apod<char>			userMessage				= {};
-		userMessage.resize(2 * szCmdlineApp.size() + 2 * szCmdlineFinal.size() + 1024);
-		sprintf_s(userMessage.begin(), userMessage.size(), "Attach your debugger to '%s' and press OK to initiate the process' main thread.", szCmdlineApp.begin());
+		::gpk::string			userMessage				= {};
+		if_fail_fe(::gpk::append_strings(userMessage, "Attach your debugger to '", szCmdlineApp, "' and press OK to initiate the process' main thread."));
 		MessageBoxA(0, userMessage.begin(), "Last chance!", MB_OK | MB_TOPMOST);
 	}
-	info_printf("Creating process '%s' with command line '%s'", szCmdlineApp.begin(), szCmdlineFinal.begin());
+	info_printf("Creating process '%.*s' with command line '%.*s'", GPK_VIEW_ARGS(szCmdlineApp), GPK_VIEW_ARGS(szCmdlineFinal));
 	ResumeThread(process.ProcessInfo.hThread);
 	return 0;
 }
 
-static	::gpk::error_t	writeToPipe				(const ::brt::SProcessHandles & handles, ::gpk::vcu8 chBufToSend)	{	// Read from a file and write its contents to the pipe for the child's STDIN. Stop when there is no more data.
+static	::gpk::err_t	writeToPipe				(const ::brt::SProcessHandles & handles, ::gpk::vcu0_t chBufToSend)	{	// Read from a file and write its contents to the pipe for the child's STDIN. Stop when there is no more data.
 	DWORD						dwWritten				= 0;
 	bool						bSuccess				= false;
-	ef_if(false == (bSuccess = WriteFile(handles.ChildStd_IN_Write, chBufToSend.begin(), chBufToSend.size(), &dwWritten, NULL) ? true : false), "%s", "Failed to write to child process' standard input.");
-	ree_if(false == (CloseHandle(handles.ChildStd_IN_Write) ? true : false), "%s", "Failed to close the pipe handle so the child process stops reading.");
+	if_true_ef(false == (bSuccess = WriteFile(handles.ChildStd_IN_Write, chBufToSend.begin(), chBufToSend.size(), &dwWritten, NULL) ? true : false), "%s", "Failed to write to child process' standard input.");
+	if_true_vef(-1, false == (CloseHandle(handles.ChildStd_IN_Write) ? true : false), "%s", "Failed to close the pipe handle so the child process stops reading.");
 	return bSuccess ? 0 : -1;
 }
 
 
-static	::gpk::error_t	readFromPipe			(const ::brt::SProcess & process, const ::brt::SProcessHandles & handles, ::gpk::au8 & readBytes)	{	// Read output from the child process's pipe for STDOUT and write to the parent process's pipe for STDOUT. Stop when there is no more data.
-	static	::gpk::au8			chBuf;
+static	::gpk::err_t	readFromPipe			(const ::brt::SProcess & process, const ::brt::SProcessHandles & handles, ::gpk::au0_t & readBytes)	{	// Read output from the child process's pipe for STDOUT and write to the parent process's pipe for STDOUT. Stop when there is no more data.
+	static	::gpk::au0_t			chBuf;
 	stacxpr	uint32_t			BUFSIZE					= 1024 * 1024 * 50;
 	chBuf.resize(BUFSIZE);
-	bool						bSuccess				= FALSE;
 	for (;;) {
 		uint32_t				dwRead					= 0;
-		bSuccess			= ReadFile(handles.ChildStd_OUT_Read, chBuf.begin(), chBuf.size(), (DWORD*)&dwRead, NULL);
-		ree_if(false == bSuccess, "Failed to read from child process' standard output.");
-		DWORD						exitCode				= 0;
+		if_zero_fe(ReadFile(handles.ChildStd_OUT_Read, chBuf.begin(), chBuf.size(), (DWORD*)&dwRead, NULL));
 		if(0 == dwRead)
 			break;
-		readBytes.append(chBuf.begin(), dwRead);
-		GetExitCodeProcess(process.ProcessInfo.hProcess, &exitCode);
-		if(STILL_ACTIVE != exitCode)
-			break;
-		info_printf("Process output: %s", ::gpk::toString({chBuf.begin(), chBuf.size()}).begin());
+		if_fail_fe(readBytes.append(chBuf.begin(), dwRead));
+		DWORD						exitCode				= 0;
+		if_zero_fe(GetExitCodeProcess(process.ProcessInfo.hProcess, &exitCode));
+		if_true_bif(STILL_ACTIVE != exitCode, "exitCode: %lu", exitCode);
+		::gpk::vcu0_t				readView				= chBuf;
+		info_printf("Process output: %.*s", GPK_VIEW_ARGS(readView.as<::gpk::sc_c>()));
 		if(0 == readBytes[readBytes.size() - 1])
 			break;
 	}
 	return 0;
 }
 
-static ::gpk::error_t	initHandles						(::brt::SProcessHandles & handles) {
+static ::gpk::err_t	initHandles						(::brt::SProcessHandles & handles) {
 	SECURITY_ATTRIBUTES			saAttr;
 	saAttr.bInheritHandle	= TRUE;		// Set the bInheritHandle flag so pipe handles are inherited.
 	saAttr.lpSecurityDescriptor = NULL;
-	ree_if(false == (bool)CreatePipe			(&handles.ChildStd_OUT_Read, &handles.ChildStd_OUT_Write, &saAttr, 0)	, "StdoutRd CreatePipe: '%s'."			, "Failed to create a pipe for the child process's STDOUT.");
-	ree_if(false == (bool)SetHandleInformation	(handles.ChildStd_OUT_Read, HANDLE_FLAG_INHERIT, 0)						, "Stdout SetHandleInformation: '%s'."	, "Failed to ensure the read handle to the pipe for STDOUT is not inherited.");
-	ree_if(false == (bool)CreatePipe			(&handles.ChildStd_ERR_Read, &handles.ChildStd_ERR_Write, &saAttr, 0)	, "StdoutRd CreatePipe: '%s'."			, "Failed to create a pipe for the child process's STDOUT.");
-	ree_if(false == (bool)SetHandleInformation	(handles.ChildStd_ERR_Read, HANDLE_FLAG_INHERIT, 0)						, "Stdout SetHandleInformation: '%s'."	, "Failed to ensure the read handle to the pipe for STDOUT is not inherited.");
-	ree_if(false == (bool)CreatePipe			(&handles.ChildStd_IN_Read, &handles.ChildStd_IN_Write, &saAttr, 0)		, "Stdin CreatePipe: '%s'."				, "Failed to create a pipe for the child process's STDIN.");
-	ree_if(false == (bool)SetHandleInformation	(handles.ChildStd_IN_Write, HANDLE_FLAG_INHERIT, 0)						, "Stdin SetHandleInformation: '%s'."	, "Failed to ensure the write handle to the pipe for STDIN is not inherited.");
+	if_true_vef(-1, false == (bool)CreatePipe			(&handles.ChildStd_OUT_Read, &handles.ChildStd_OUT_Write, &saAttr, 0)	, "StdoutRd CreatePipe: '%s'."			, "Failed to create a pipe for the child process's STDOUT.");
+	if_true_vef(-1, false == (bool)SetHandleInformation	(handles.ChildStd_OUT_Read, HANDLE_FLAG_INHERIT, 0)						, "Stdout SetHandleInformation: '%s'."	, "Failed to ensure the read handle to the pipe for STDOUT is not inherited.");
+	if_true_vef(-1, false == (bool)CreatePipe			(&handles.ChildStd_ERR_Read, &handles.ChildStd_ERR_Write, &saAttr, 0)	, "StdoutRd CreatePipe: '%s'."			, "Failed to create a pipe for the child process's STDOUT.");
+	if_true_vef(-1, false == (bool)SetHandleInformation	(handles.ChildStd_ERR_Read, HANDLE_FLAG_INHERIT, 0)						, "Stdout SetHandleInformation: '%s'."	, "Failed to ensure the read handle to the pipe for STDOUT is not inherited.");
+	if_true_vef(-1, false == (bool)CreatePipe			(&handles.ChildStd_IN_Read, &handles.ChildStd_IN_Write, &saAttr, 0)		, "Stdin CreatePipe: '%s'."				, "Failed to create a pipe for the child process's STDIN.");
+	if_true_vef(-1, false == (bool)SetHandleInformation	(handles.ChildStd_IN_Write, HANDLE_FLAG_INHERIT, 0)						, "Stdin SetHandleInformation: '%s'."	, "Failed to ensure the write handle to the pipe for STDIN is not inherited.");
 	return 0;	// The remaining open handles are cleaned up when this process terminates. To avoid resource leaks in a larger application, close handles explicitly.
 }
 
-::gpk::error_t			update						(::brt::SApplication & app, bool exitSignal)	{
+::gpk::err_t			update						(::brt::SApplication & app, bool exitSignal)	{
 	::gpk::STimer				timer;
-	retval_ginfo_if(::gpk::APPLICATION_STATE_EXIT, exitSignal, "Exit requested by runtime.");
+	if_true_vi(::gpk::APPLICATION_STATE_EXIT, exitSignal);
 	{
 		::std::lock_guard			lock						(app.LockRender);
 		app.Framework.RootWindow.BackBuffer	= app.Offscreen;
 	}
 	::gpk::SFramework			& framework					= app.Framework;
-	retval_ginfo_if(::gpk::APPLICATION_STATE_EXIT, ::gpk::APPLICATION_STATE_EXIT == ::gpk::updateFramework(app.Framework), "Exit requested by framework update.");
+	if_true_vi(::gpk::APPLICATION_STATE_EXIT, ::gpk::APPLICATION_STATE_EXIT == ::gpk::updateFramework(app.Framework));
 	::gpk::SGUI					& gui						= *framework.GUI;
 	::gpk::acid					controlsToProcess			= {};
 	::gpk::guiProcessControls(gui, [&app](::gpk::cid_t iControl) {
@@ -177,7 +175,7 @@ static ::gpk::error_t	initHandles						(::brt::SProcessHandles & handles) {
 	::gpk::apobj<::gpk::apobj<::gpk::SUDPMessage>>	& receivedPerClient		= app.ReceivedPerClient;
 	{	// pick up messages for later processing
 		::std::lock_guard			lock						(app.Server.Mutex);
-		receivedPerClient.resize(app.Server.Clients.size());
+		if_fail_fe(receivedPerClient.resize(app.Server.Clients.size()));
 		for(uint32_t iClient = 0; iClient < app.Server.Clients.size(); ++iClient) {
 			::gpk::pobj<::gpk::SUDPConnection>	conn						= app.Server.Clients[iClient];
 			::std::lock_guard					lockRecv					(conn->Queue.MutexReceive);
@@ -186,63 +184,66 @@ static ::gpk::error_t	initHandles						(::brt::SProcessHandles & handles) {
 		}
 	}
 
-	app.ClientIOHandles.resize(receivedPerClient.size());
-	app.ClientProcesses.resize(receivedPerClient.size());
+	if_fail_fe(app.ClientIOHandles.resize(receivedPerClient.size()));
+	if_fail_fe(app.ClientProcesses.resize(receivedPerClient.size()));
 	{	// Exectue processes
 		for(uint32_t iClient = 0; iClient < receivedPerClient.size(); ++iClient) {
 			::brt::SProcessHandles		& iohandles				= app.ClientIOHandles[iClient];
 			::brt::SProcess				& process				= app.ClientProcesses[iClient];
 			for(uint32_t iMessage = 0; iMessage < receivedPerClient[iClient]->size(); ++iMessage) {
 				info_printf("Client %i received: %s.", iClient, (*(receivedPerClient[iClient]))[iMessage]->Payload.begin());
-				::gpk::vu8					environmentBlock		= (*(receivedPerClient[iClient]))[iMessage]->Payload;
+				::gpk::vu0_t					environmentBlock		= (*(receivedPerClient[iClient]))[iMessage]->Payload;
 				// llamar proceso
-				::initHandles(iohandles);
+				if_fail_ce(::initHandles(iohandles));
 				process.StartInfo.hStdError		= iohandles.ChildStd_ERR_Write;
 				process.StartInfo.hStdOutput	= iohandles.ChildStd_OUT_Write;
 				process.StartInfo.hStdInput		= iohandles.ChildStd_IN_Read;
 				process.ProcessInfo.hProcess	= INVALID_HANDLE_VALUE;
 				process.StartInfo.dwFlags		|= STARTF_USESTDHANDLES;
-				::gpk::vcu8					payload					= (*(receivedPerClient[iClient]))[iMessage]->Payload;
-				::gpk::error_t				contentOffset			= ::gpk::find_sequence_pod(::gpk::vcu8{(const uint8_t*)"\0", 1}, payload);
-				cef_if(errored(contentOffset), "%s", "Failed to find environment block stop code.");
-				if(payload.size() && (payload.size() > (uint32_t)contentOffset + 2))
-					ef_if(errored(::writeToPipe(app.ClientIOHandles[iClient], {&payload[contentOffset + 2], payload.size() - contentOffset - 2})), "%s", "Failed to write request content to process' stdin.");
-				gerror_if(errored(::createChildProcess(app.ClientProcesses[iClient], environmentBlock, app.szCmdlineApp, app.szCmdlineFinal)), "Failed to create child process: %s.", app.ProcessFileName.begin());	// Create the child process.
+				::gpk::vcu0_t					payload					= (*(receivedPerClient[iClient]))[iMessage]->Payload;
+				::gpk::err_t				contentOffset			= payload.find((::gpk::u0_t)0U);
+				if_fail_cef(contentOffset, "%s", "Failed to find environment block stop code.");
+				if(payload.size() && (payload.size() > (uint32_t)contentOffset + 2)) {
+					::gpk::vcu0_t					processInput			= payload;
+					if_fail_fe(processInput.slice(processInput, contentOffset + 2));
+					if_fail_ef(::writeToPipe(app.ClientIOHandles[iClient], processInput), "%s", "Failed to write request content to process' stdin.");
+				}
+				if_fail_ef(::createChildProcess(app.ClientProcesses[iClient], environmentBlock, app.szCmdlineApp, app.szCmdlineFinal), "Failed to create child process: %.*s.", GPK_VIEW_ARGS(app.ProcessFileName));	// Create the child process.
 			}
 		}
 	}
 	Sleep(10);
-	::gpk::apobj<::gpk::apobj<::gpk::au8>>	& clientsResponses		= app.ClientResponses;
-	clientsResponses.resize(receivedPerClient.size());
+	::gpk::apobj<::gpk::apobj<::gpk::au0_t>>	& clientsResponses		= app.ClientResponses;
+	if_fail_fef(clientsResponses.resize(receivedPerClient.size()), "current:%u,new:%u", clientsResponses.size(), receivedPerClient.size());
 	{	// Read processes output if they're done processing.
 		for(uint32_t iClient = 0; iClient < receivedPerClient.size(); ++iClient) {
-			::gpk::pobj<::gpk::apobj<::gpk::au8>>	& clientResponses = clientsResponses[iClient];
-			clientResponses->resize(receivedPerClient[iClient]->size());
+			::gpk::pobj<::gpk::apobj<::gpk::au0_t>>	& clientResponses = clientsResponses[iClient];
+			if_fail_fe(clientResponses->resize(receivedPerClient[iClient]->size()));
 			::brt::SProcessHandles	& iohandles				= app.ClientIOHandles[iClient];
 			::brt::SProcess			& process				= app.ClientProcesses[iClient];
 			for(uint32_t iMessage = 0; iMessage < receivedPerClient[iClient]->size(); ++iMessage) {
-				info_printf("Client %i received: %s.", iClient, (*(receivedPerClient[iClient]))[iMessage]->Payload.begin());
+				info_printf("Client %i received: %.*s.", iClient, (*(receivedPerClient[iClient]))[iMessage]->Payload.size(), (*(receivedPerClient[iClient]))[iMessage]->Payload.begin());
 				// generar respuesta proceso
 				//clientResponses[iClient][iMessage]		= "\r\n{ \"Respuesta\" : \"bleh\"}";
 				(*clientResponses)[iMessage]->clear();
-				::readFromPipe(process, iohandles, *(*clientResponses)[iMessage]);
-				gpk_safe_closehandle(process.StartInfo.hStdError	);
-				gpk_safe_closehandle(process.StartInfo.hStdInput	);
-				gpk_safe_closehandle(process.StartInfo.hStdOutput	);
+				if_fail_fef(::readFromPipe(process, iohandles, *(*clientResponses)[iMessage]), "iClient: %u, iMessage: %u.", iClient, iMessage);
+				safe_closehandle(process.StartInfo.hStdError	);
+				safe_closehandle(process.StartInfo.hStdInput	);
+				safe_closehandle(process.StartInfo.hStdOutput	);
 			}
 		}
 	}
 	for(uint32_t iClient = 0; iClient < clientsResponses.size(); ++iClient) {
-		::gpk::pobj<::gpk::apobj<::gpk::au8>>	& clientResponses = clientsResponses[iClient];
+		::gpk::pobj<::gpk::apobj<::gpk::au0_t>>	& clientResponses = clientsResponses[iClient];
 		for(uint32_t iMessage = 0; iMessage < clientResponses->size(); ++iMessage) { // contestar
 			if((*clientResponses)[iMessage]->size()) {
 				::std::lock_guard					lock						(app.Server.Mutex);
 				::gpk::pobj<::gpk::SUDPConnection>	conn						= app.Server.Clients[iClient];
-				::gpk::connectionPushData(*conn, conn->Queue, *((*clientResponses)[iMessage]), true, true);
+				if_fail_fe(::gpk::connectionPushData(*conn, conn->Queue, *((*clientResponses)[iMessage]), true, true));
 				receivedPerClient[iClient][iMessage]	= {};
 				::brt::SProcess						& process				= app.ClientProcesses[iClient];
-				gpk_safe_closehandle(process.ProcessInfo.hProcess	);
-				gpk_safe_closehandle(process.ProcessInfo.hThread	);
+				safe_closehandle(process.ProcessInfo.hProcess	);
+				safe_closehandle(process.ProcessInfo.hThread	);
 
 			}
 		}
@@ -253,7 +254,7 @@ static ::gpk::error_t	initHandles						(::brt::SProcessHandles & handles) {
 	return 0;
 }
 
-::gpk::error_t				draw					(::brt::SApplication & app)						{
+::gpk::err_t				draw					(::brt::SApplication & app)						{
 	::gpk::STimer					timer;
 	app;
 	::gpk::pobj<::gpk::rtbgra8d32>	target;
@@ -278,18 +279,16 @@ static ::gpk::error_t	initHandles						(::brt::SProcessHandles & handles) {
 // By default, a child process inherits a copy of the environment block of the parent process. The following example demonstrates how to create a new environment block to pass to a child process using CreateProcess.
 static int					REM_tmain0							()		{
 	stacxpr	uint32_t	BUFSIZE					= 4096;
-	char							environmentBlock2Set	[BUFSIZE]	= {};
-	int32_t							charsWritten						= 0;
+	::gpk::string					environmentBlock2Set				= {};
 	DWORD							dwFlags								= 0;
-	char							szAppName	[]						= "ex3.exe";
+	stxp	::gpk::vcst_c			szAppName							= "ex3.exe";
 	PROCESS_INFORMATION				pi									= {};
-	gpk_necall(charsWritten += 1 + (int32_t)sprintf_s(environmentBlock2Set, "MySetting=A"), "String copy failed: %s.", "MySetting=A");	// Copy environment strings into an environment block.
-	gpk_necall(charsWritten += 1 + (int32_t)sprintf_s(environmentBlock2Set + charsWritten, ::gpk::size(environmentBlock2Set) - charsWritten, "MyVersion=2"), "String copy failed: %s.", "MyVersion=2");
+	if_fail_fef(::gpk::append_strings(environmentBlock2Set, "MySetting=A", '\0', "MyVersion=", ::gpk::str((::gpk::u0_t)2), '\0', '\0'), "String composition failed: %s.", "MySetting=A, MyVersion=2");	// Copy environment strings into an environment block.
 	// Create the child process, specifying a new environment block.
 	STARTUPINFOA						si									= {sizeof(STARTUPINFOA)};
 	stacxpr	bool		isUnicodeEnv						= false;
 	dwFlags						= dwFlags | (isUnicodeEnv ? CREATE_UNICODE_ENVIRONMENT : 0);
-	ree_if(FALSE == CreateProcessA(szAppName, NULL, NULL, NULL, TRUE, dwFlags, (void*)environmentBlock2Set, NULL, &si, &pi), "CreateProcess failed (%d)\n", GetLastError());
+	if_true_vef(-1, FALSE == CreateProcessA(szAppName, NULL, NULL, NULL, TRUE, dwFlags, (void*)environmentBlock2Set.begin(), NULL, &si, &pi), "CreateProcess failed (%d)\n", GetLastError());
 	WaitForSingleObject(pi.hProcess, INFINITE);
 	return TRUE;
 }
@@ -301,7 +300,7 @@ static int					REM_tmain0							()		{
 
 static int					REM_tmain1			() {
 	stacxpr	const uint32_t			BUFSIZE					= 4096;
-	::gpk::vcs						szAppName			= "ex3.exe";
+	stxp	::gpk::vcst_c			szAppName			= "ex3.exe";
 	STARTUPINFOA					si					= {sizeof(STARTUPINFOA)};
 	PROCESS_INFORMATION				pi					= {};
 	BOOL							fExist				= 0
@@ -309,7 +308,7 @@ static int					REM_tmain1			() {
 	// Retrieves the current value of the variable if it exists.
 	// Sets the variable to a new value, creates a child process, then uses SetEnvironmentVariable to restore the original value or delete it if it did not exist previously.
 	char							* pszOldVal			= (char*)malloc(BUFSIZE * 4);
-	ree_if(nullptr == pszOldVal, "%s", "Out of memory\n");
+	if_true_vef(-1, nullptr == pszOldVal, "%s", "Out of memory\n");
 	DWORD							dwRet				= GetEnvironmentVariableA(VARNAME, pszOldVal, BUFSIZE * 4);
 	if(0 == dwRet) {
 		DWORD							dwErr				= GetLastError();
@@ -319,26 +318,26 @@ static int					REM_tmain1			() {
 		}
 	}
 	else if(BUFSIZE < dwRet) {
-		ree_if(nullptr == (pszOldVal = (char*)realloc(pszOldVal, dwRet * 4)), "%s", "Out of memory\n");
+		if_true_vef(-1, nullptr == (pszOldVal = (char*)realloc(pszOldVal, dwRet * 4)), "%s", "Out of memory\n");
 
 		dwRet						= GetEnvironmentVariableA(VARNAME, pszOldVal, dwRet);
-		ree_if(FALSE == dwRet, "GetEnvironmentVariable failed (%d)\n", GetLastError());
+		if_true_vef(-1, FALSE == dwRet, "GetEnvironmentVariable failed (%d)\n", GetLastError());
 		fExist						= TRUE;
 	}
 	else
 		fExist						= TRUE;
 
-	ree_if(FALSE == SetEnvironmentVariableA(VARNAME, "Test"), "SetEnvironmentVariable failed (%d)\n", GetLastError());		// Set a value for the child process to inherit.
+	if_true_vef(-1, FALSE == SetEnvironmentVariableA(VARNAME, "Test"), "SetEnvironmentVariable failed (%d)\n", GetLastError());		// Set a value for the child process to inherit.
 	// ---- Create a child process.
 	si							= {sizeof(STARTUPINFOA)};
 	stacxpr	bool		isUnicodeEnv			= false;
 	const DWORD						dwFlags					= isUnicodeEnv ? CREATE_UNICODE_ENVIRONMENT : 0;
-	::gpk::apod<char>				bufferAppName			= ::gpk::toString(szAppName);
-	ree_if(FALSE == CreateProcessA(bufferAppName.begin(), NULL, NULL, NULL, TRUE, dwFlags, NULL, NULL, &si, &pi), "CreateProcess failed (%d)\n", GetLastError()); // inherit parent's environment
+	::gpk::string					bufferAppName			= szAppName;
+	if_true_vef(-1, FALSE == CreateProcessA(bufferAppName.begin(), NULL, NULL, NULL, TRUE, dwFlags, NULL, NULL, &si, &pi), "CreateProcess failed (%d)\n", GetLastError()); // inherit parent's environment
 	WaitForSingleObject(pi.hProcess, INFINITE);
 	// - Restore the original environment variable.
 	if(fExist) {
-		ree_if(FALSE == SetEnvironmentVariableA(VARNAME, pszOldVal), "SetEnvironmentVariable failed (%d)\n", GetLastError());
+		if_true_vef(-1, FALSE == SetEnvironmentVariableA(VARNAME, pszOldVal), "SetEnvironmentVariable failed (%d)\n", GetLastError());
 	}
 	else
 		SetEnvironmentVariableA(VARNAME, NULL);
