@@ -39,9 +39,7 @@
     <ClCompile Include="gpk_ro_rsm.cpp" />
     <ClCompile Include="gpk_ro_rsw.cpp" />
     <ClCompile Include="gpk_udp_client.cpp" />
-    <ClCompile Include="gpk_udp_client_app.cpp" />
     <ClCompile Include="gpk_udp_server.cpp" />
-    <ClCompile Include="gpk_udp_server_app.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Makefile" />
