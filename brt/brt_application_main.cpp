@@ -228,9 +228,9 @@ static ::gpk::err_t	initHandles						(::brt::SProcessHandles & handles) {
 				//clientResponses[iClient][iMessage]		= "\r\n{ \"Respuesta\" : \"bleh\"}";
 				(*clientResponses)[iMessage]->clear();
 				if_fail_fef(::readFromPipe(process, iohandles, *(*clientResponses)[iMessage]), "iClient: %u, iMessage: %u.", iClient, iMessage);
-				safe_closehandle(process.StartInfo.hStdError	);
-				safe_closehandle(process.StartInfo.hStdInput	);
-				safe_closehandle(process.StartInfo.hStdOutput	);
+				::gpk::safe_closehandle(process.StartInfo.hStdError	);
+				::gpk::safe_closehandle(process.StartInfo.hStdInput	);
+				::gpk::safe_closehandle(process.StartInfo.hStdOutput	);
 			}
 		}
 	}
@@ -243,8 +243,8 @@ static ::gpk::err_t	initHandles						(::brt::SProcessHandles & handles) {
 				if_fail_fe(::gpk::connectionPushData(*conn, conn->Queue, *((*clientResponses)[iMessage]), true, true));
 				receivedPerClient[iClient][iMessage]	= {};
 				::brt::SProcess						& process				= app.ClientProcesses[iClient];
-				safe_closehandle(process.ProcessInfo.hProcess	);
-				safe_closehandle(process.ProcessInfo.hThread	);
+				::gpk::safe_closehandle(process.ProcessInfo.hProcess	);
+				::gpk::safe_closehandle(process.ProcessInfo.hThread	);
 
 			}
 		}
