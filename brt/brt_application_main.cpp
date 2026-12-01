@@ -37,7 +37,7 @@ GPK_DEFINE_APPLICATION_ENTRY_POINT(::brt::SApplication, "Module Explorer");
 	::gpk::SControlConstraints	& controlConstraints		= gui.Controls.Constraints[app.IdExit];
 	controlConstraints.AttachSizeToText.y	= app.IdExit;
 	controlConstraints.AttachSizeToText.x	= app.IdExit;
-	::gpk::controlSetParent(gui, app.IdExit, (::gpk::cid_t)-1);
+	::gpk::controlSetParent(gui.Controls, app.IdExit, (::gpk::cid_t)-1);
 	::gpk::tcpipInitialize();
 	uint64_t					port						= 9998;
 	uint64_t					adapter						= 0;
@@ -86,8 +86,8 @@ static	::gpk::err_t	createChildProcess
 	::gpk::vcst_t					szCmdlineApp			= appPath;
 	::gpk::vstr_t					szCmdlineFinal			= commandLine;
 	bool						bSuccess				= false;
-	stacxpr	bool				isUnicodeEnv			= false;
-	stacxpr	uint32_t			creationFlags			= CREATE_SUSPENDED | (isUnicodeEnv ? CREATE_UNICODE_ENVIRONMENT : 0);
+	stxp	bool				isUnicodeEnv			= false;
+	stxp	uint32_t			creationFlags			= CREATE_SUSPENDED | (isUnicodeEnv ? CREATE_UNICODE_ENVIRONMENT : 0);
 
 	if(INVALID_HANDLE_VALUE != process.ProcessInfo.hProcess	){ CloseHandle(process.ProcessInfo.hProcess	); }
 	bSuccess				= CreateProcessA(szCmdlineApp	// Create the child process.
@@ -123,7 +123,7 @@ static	::gpk::err_t	writeToPipe				(const ::brt::SProcessHandles & handles, ::gp
 
 static	::gpk::err_t	readFromPipe			(const ::brt::SProcess & process, const ::brt::SProcessHandles & handles, ::gpk::au0_t & readBytes)	{	// Read output from the child process's pipe for STDOUT and write to the parent process's pipe for STDOUT. Stop when there is no more data.
 	static	::gpk::au0_t			chBuf;
-	stacxpr	uint32_t			BUFSIZE					= 1024 * 1024 * 50;
+	stxp	uint32_t			BUFSIZE					= 1024 * 1024 * 50;
 	chBuf.resize(BUFSIZE);
 	for (;;) {
 		uint32_t				dwRead					= 0;
@@ -166,7 +166,7 @@ static ::gpk::err_t	initHandles						(::brt::SProcessHandles & handles) {
 	if_true_vi(::gpk::APPLICATION_STATE_EXIT, ::gpk::APPLICATION_STATE_EXIT == ::gpk::updateFramework(app.Framework));
 	::gpk::SGUI					& gui						= *framework.GUI;
 	::gpk::acid					controlsToProcess			= {};
-	::gpk::guiProcessControls(gui, [&app](::gpk::cid_t iControl) {
+	::gpk::controlHandle(gui.Controls, [&app](::gpk::cid_t iControl) {
 			info_printf("Executed %u.", iControl);
 			if(iControl == (::gpk::cid_t)app.IdExit)
 				return 1;
@@ -278,7 +278,7 @@ static ::gpk::err_t	initHandles						(::brt::SProcessHandles & handles) {
 // Example 1
 // By default, a child process inherits a copy of the environment block of the parent process. The following example demonstrates how to create a new environment block to pass to a child process using CreateProcess.
 static int					REM_tmain0							()		{
-	stacxpr	uint32_t	BUFSIZE					= 4096;
+	stxp	uint32_t	BUFSIZE					= 4096;
 	::gpk::string					environmentBlock2Set				= {};
 	DWORD							dwFlags								= 0;
 	stxp	::gpk::vcst_c			szAppName							= "ex3.exe";
@@ -286,7 +286,7 @@ static int					REM_tmain0							()		{
 	if_fail_fef(::gpk::append_strings(environmentBlock2Set, "MySetting=A", '\0', "MyVersion=", ::gpk::str((::gpk::u0_t)2), '\0', '\0'), "String composition failed: %s.", "MySetting=A, MyVersion=2");	// Copy environment strings into an environment block.
 	// Create the child process, specifying a new environment block.
 	STARTUPINFOA						si									= {sizeof(STARTUPINFOA)};
-	stacxpr	bool		isUnicodeEnv						= false;
+	stxp	bool		isUnicodeEnv						= false;
 	dwFlags						= dwFlags | (isUnicodeEnv ? CREATE_UNICODE_ENVIRONMENT : 0);
 	if_true_vef(-1, FALSE == CreateProcessA(szAppName, NULL, NULL, NULL, TRUE, dwFlags, (void*)environmentBlock2Set.begin(), NULL, &si, &pi), "CreateProcess failed (%d)\n", GetLastError());
 	WaitForSingleObject(pi.hProcess, INFINITE);
@@ -299,7 +299,7 @@ static int					REM_tmain0							()		{
 #define VARNAME "MyVariable"
 
 static int					REM_tmain1			() {
-	stacxpr	const uint32_t			BUFSIZE					= 4096;
+	stxp	const uint32_t			BUFSIZE					= 4096;
 	stxp	::gpk::vcst_c			szAppName			= "ex3.exe";
 	STARTUPINFOA					si					= {sizeof(STARTUPINFOA)};
 	PROCESS_INFORMATION				pi					= {};
@@ -330,7 +330,7 @@ static int					REM_tmain1			() {
 	if_true_vef(-1, FALSE == SetEnvironmentVariableA(VARNAME, "Test"), "SetEnvironmentVariable failed (%d)\n", GetLastError());		// Set a value for the child process to inherit.
 	// ---- Create a child process.
 	si							= {sizeof(STARTUPINFOA)};
-	stacxpr	bool		isUnicodeEnv			= false;
+	stxp	bool		isUnicodeEnv			= false;
 	const DWORD						dwFlags					= isUnicodeEnv ? CREATE_UNICODE_ENVIRONMENT : 0;
 	::gpk::string					bufferAppName			= szAppName;
 	if_true_vef(-1, FALSE == CreateProcessA(bufferAppName.begin(), NULL, NULL, NULL, TRUE, dwFlags, NULL, NULL, &si, &pi), "CreateProcess failed (%d)\n", GetLastError()); // inherit parent's environment
