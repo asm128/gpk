@@ -4,6 +4,7 @@
 #include "gpk_process.h"
 
 #include "gpk_parse.h"
+#include "gpk_safe.h"
 #include "gpk_string_compose.h"
 
 //#define GPK_AVOID_LOCAL_APPLICATION_MODULE_MODEL_EXECUTABLE_RUNTIME
